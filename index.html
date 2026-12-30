@@ -4359,12 +4359,18 @@ let CH=[];let busy=null;let sampleFn;
 const md=s=>{const lines=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n');let h='',inUl=false;for(const l of lines){const m=l.match(/^\s*[-•]\s+(.*)/);if(m){if(!inUl){h+='<ul>';inUl=true}h+='<li>'+m[1]+'</li>'}else{if(inUl){h+='</ul>';inUl=false}if(l.trim())h+='<p>'+l+'</p>'}}if(inUl)h+='</ul>';return h};
 const CHIPS=['신간회랑 근우회 차이 정리해 줘','좌우 합작 운동이랑 남북 협상 비교해 줘','발췌 개헌이랑 사사오입 개헌 헷갈려','6·25 전쟁 흐름 순서대로 알려 줘','역대 정부 정책 한눈에 정리해 줘','외환 위기 단원 실전 문제 하나 내 줘'];
 function canShareFiles(){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/jpeg'})],'a.jpg',{type:'image/jpeg'})]}))}catch(e){return false}}
-function handCard(m,i){const h=m.handoff,img=h.blobs.length;const share=img?canShareFiles():!!navigator.share;
-  return `<div class="msg ai hand"><p>질문을 Claude로 보내 줄게.${img?' 캡처한 사진도 같이 보내야 해.':''}</p><div class="hbtns">${share?`<button class="pri" data-h="share" data-i="${i}">Claude 앱으로 보내기</button>`:''}<button${share?'':' class="pri"'} data-h="open" data-i="${i}">claude.ai에서 열기</button>${img?`<button data-h="save" data-i="${i}">사진 저장</button>`:''}<button data-h="copy" data-i="${i}">질문 복사</button></div>${share?'<small>공유 창에서 Claude 앱을 골라 줘.</small>':img?'<small>사진을 저장해서 Claude에 같이 올려 줘.</small>':''}</div>`}
+const MOBILE=matchMedia('(pointer:coarse)').matches;
+const CANIMG=!!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
+function toPng(b){return new Promise((res,rej)=>{const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);c.toBlob(x=>x?res(x):rej(),'image/png')};im.onerror=rej;im.src=u})}
+function handCard(m,i){const h=m.handoff,img=h.blobs.length;const share=MOBILE&&(img?canShareFiles():!!navigator.share);
+  return `<div class="msg ai hand"><p>질문을 Claude로 보내 줄게.${img?' 캡처한 사진도 같이 보내야 해.':''}</p><div class="hbtns">${share?`<button class="pri" data-h="share" data-i="${i}">Claude 앱으로 보내기</button>`:''}<button${share?'':' class="pri"'} data-h="open" data-i="${i}">claude.ai에서 열기</button>${img?`<button data-h="save" data-i="${i}">사진 저장</button>`:''}<button data-h="copy" data-i="${i}">질문 복사</button></div>${share?'<small>공유 창에서 Claude 앱을 골라 줘.</small>':img?(CANIMG?'<small>claude.ai가 열리면 입력 칸에 Ctrl+V로 사진을 붙여 넣어 줘.</small>':'<small>사진을 저장해서 Claude에 같이 올려 줘.</small>'):''}</div>`}
 function copyText(t){try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}}
 $('#msgs').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const m=CH[+b.dataset.i];if(!m||!m.handoff)return;const h=m.handoff;
   if(b.dataset.h==='share'){copyText(h.prompt);const files=h.blobs.map((x,k)=>new File([x],'question'+(k+1)+'.jpg',{type:'image/jpeg'}));navigator.share(files.length?{files,text:h.prompt}:{text:h.prompt}).catch(()=>{})}
-  else if(b.dataset.h==='open'){copyText(h.prompt);window.open('https://claude.ai/new?q='+encodeURIComponent(h.short),'_blank','noopener');cnote('질문을 복사해 뒀어. 입력 칸이 비어 있으면 붙여넣기 해 줘.'+(h.blobs.length?' 사진은 저장해서 같이 올려 줘.':''))}
+  else if(b.dataset.h==='open'){let msg='질문을 복사해 뒀어. 입력 칸이 비어 있으면 붙여넣기 해 줘.';
+    if(h.blobs.length&&CANIMG){try{navigator.clipboard.write([new ClipboardItem({'image/png':toPng(h.blobs[0])})]).catch(()=>{});msg='캡처한 사진을 복사해 뒀어. claude.ai 입력 칸에 Ctrl+V로 붙여 넣어 줘. 질문 글은 [질문 복사]로 따로 복사할 수 있어.'}catch(e){copyText(h.prompt)}}
+    else{copyText(h.prompt);if(h.blobs.length)msg+=' 사진은 저장해서 같이 올려 줘.'}
+    window.open('https://claude.ai/new?q='+encodeURIComponent(h.short),'_blank','noopener');cnote(msg)}
   else if(b.dataset.h==='save'){h.blobs.forEach((x,k)=>{const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download='한국사 질문'+(h.blobs.length>1?' '+(k+1):'')+'.jpg';document.body.appendChild(a);a.click();a.remove()});cnote('사진을 저장했어.')}
   else if(b.dataset.h==='copy'){copyText(h.prompt);cnote('질문을 복사했어.')}
 });
